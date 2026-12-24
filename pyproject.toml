@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voxtop"
+description = "Watch a server, its queue and its GPUs in the terminal, with a 3D companion you can swap for any art"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+dynamic = ["version"]
+keywords = ["monitoring", "gpu", "slurm", "terminal", "tmux", "voxel"]
+classifiers = ["Environment :: Console", "Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3", "Topic :: System :: Monitoring"]
+
+[project.optional-dependencies]
+art = ["pillow"]
+
+[project.scripts]
+voxtop = "voxtop.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/E27-25/voxtop"
+
+[tool.setuptools]
+packages = ["voxtop"]
+
+[tool.setuptools.dynamic]
+version = { attr = "voxtop.__version__" }
