@@ -4,10 +4,15 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
-        python: ["3.8", "3.10", "3.13"]
+        include:
+          - {python: "3.8", os: ubuntu-22.04}   # the oldest supported version needs an older system
+          - {python: "3.10", os: ubuntu-latest}
+          - {python: "3.13", os: ubuntu-latest}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
