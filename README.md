@@ -64,6 +64,27 @@ voxtop demo             # an imaginary server, to have a look around
 > If your shell says `voxtop: command not found`, run
 > `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc` and open a new terminal.
 
+<details>
+<summary><b>On Windows</b></summary>
+
+voxtop reads Linux system files, so it does not run in Command Prompt or PowerShell itself.
+
+**To watch a Linux server,** install voxtop on the server and connect to it from Windows Terminal: `ssh you@your-server`, then `voxtop`.
+
+**To try it on your own PC,** use [WSL](https://learn.microsoft.com/windows/wsl/install), which is Linux inside Windows. Run `wsl --install` in
+PowerShell as administrator, restart, open Ubuntu from the Start menu, and run:
+
+```sh
+sudo apt update && sudo apt install -y git python3 tmux
+git clone https://github.com/E27-25/voxtop ~/voxtop
+cd ~/voxtop && ./install.sh
+~/.local/bin/voxtop demo      # an imaginary server; without "demo" it shows WSL itself
+```
+
+Clone it inside Ubuntu, as above, not in a Windows folder. voxtop then sees the Linux side only, not your Windows programs. WSL has not been tested yet.
+
+</details>
+
 A window of about 154 x 42 or more shows everything; smaller ones leave out the character and the side panel first.
 
 <img align="right" src="docs/by-yours.png" alt="A small dragon" height="46">

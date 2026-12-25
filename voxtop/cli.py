@@ -1,5 +1,11 @@
 """Command line, tmux session and the main loop."""
-import argparse, difflib, os, re, select, shutil, subprocess, sys, termios, threading, time, tty
+import argparse, difflib, os, re, select, shutil, subprocess, sys, threading, time
+
+try:
+    import termios, tty
+except ImportError:  # Windows
+    sys.exit("voxtop runs on Linux. On Windows, connect to your server with ssh and run it there, or use WSL:\n"
+             "https://github.com/E27-25/voxtop#install")
 
 from . import __version__, config, draw
 
