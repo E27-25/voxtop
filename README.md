@@ -1,11 +1,16 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo.svg" alt="voxtop" width="360">
-  </picture>
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg">
+  <img src="docs/banner.svg" alt="voxtop: someone lives in your server. All 18 companions stand together in a small server room, under a string of lamps; in dark mode it is night and they are asleep." width="100%">
+</picture>
 
 <p align="center"><b>Your shared Linux server at a glance: its GPUs, its jobs, its queue, and a small 3D companion who tells you what matters.</b></p>
+
+<p align="center">
+  <a href="https://github.com/E27-25/voxtop/actions/workflows/test.yml"><img src="https://github.com/E27-25/voxtop/actions/workflows/test.yml/badge.svg" alt="Test status"></a>
+  <img src="https://img.shields.io/badge/python-3.8%2B-3b8cff" alt="Python 3.8 or newer">
+  <img src="https://img.shields.io/badge/dependencies-none-1fc98d" alt="No dependencies">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffc04f" alt="MIT licence"></a>
+</p>
 
 <p align="center">
   <a href="docs/voxtop-ad-720.mp4"><img src="docs/ad.gif" alt="The voxtop film: a companion wakes up in a tiny server room, the real dashboard shows who is on the GPU, and characters and backgrounds change. Click to play the video." width="100%"></a>

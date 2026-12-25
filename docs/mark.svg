@@ -1,3 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="voxtop"><title>voxtop</title><style>@media (prefers-reduced-motion:no-preference){.e{animation:g 11s infinite}.e rect{transform-box:fill-box;transform-origin:50% 55%;animation:b 11s infinite}}
-@keyframes b{0%,13%,14.8%,41%,42.6%,44%,45.6%,78%,79.8%,100%{transform:scaleY(1)}13.8%,41.8%,44.8%,78.8%{transform:scaleY(.09)}}
-@keyframes g{0%,57%,72%,100%{transform:translateX(0)}58.2%,70.8%{transform:translateX(3px)}}</style><rect width="64" height="64" rx="11" fill="#ffc04f"/><path fill="#17323d" d="M3 8H27L32 28L37 8H61L46 56H18Z"/><g class="e" fill="#fff8e8"><rect x="11" y="16" width="11" height="14"/><rect x="42" y="16" width="11" height="14"/></g></svg>
