@@ -102,6 +102,35 @@ class Feed(threading.Thread):
                 pass
 
 
+class Program:
+    """Notices that the installed file was replaced while the dashboard was running"""
+
+    def __init__(self):
+        self.path = os.path.realpath(sys.argv[0])
+        self.old = self.last = None if os.path.basename(self.path) == "__main__.py" else self.state()  # not while developing
+
+    def state(self):
+        try:
+            s = os.stat(self.path)
+            return s.st_ino, s.st_mtime_ns, s.st_size
+        except OSError:
+            return None
+
+    def renewed(self):
+        now, before = self.state() if self.old else None, self.last
+        self.last = now
+        if not now or now == self.old or now != before:  # gone, the same, or perhaps still being written
+            return False
+        self.old = now  # ask each new file only once
+        try:
+            return not subprocess.run([sys.executable, self.path, "--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def restart(self):
+        os.execv(sys.executable, [sys.executable, self.path, *sys.argv[1:]])
+
+
 def watched():
     pane = os.environ.get("TMUX_PANE")
     if not pane:
@@ -144,8 +173,9 @@ def once(args):
 
 
 def ui(args):
-    from . import backgrounds
+    from . import avatars, backgrounds
     from .avatars import Avatar, names
+    from .dialog import CLOSE, OPEN, AddPicture, Keys, Library
     from .view import View
     if not sys.stdin.isatty():
         sys.exit("voxtop needs a terminal; use 'voxtop once' to print a single frame")
@@ -154,15 +184,59 @@ def ui(args):
     feed.start()
     sort, mine, fd = "c", False, sys.stdin.fileno()
     saved, write = termios.tcgetattr(fd), sys.stdout.write
+    keys, box, kind = Keys(), None, "avatar"
+
+    def remember():
+        nonlocal stamp
+        if not args.demo:
+            try:
+                config.save(avatar=conf["avatar"], background=conf["background"], panel=conf["panel"])
+                stamp = config.stamp()
+            except OSError:
+                pass  # a read-only home: the change just is not remembered
+
+    def use(what, name):
+        conf[what] = name
+        if what == "avatar":
+            view.avatar = Avatar(name)
+        else:
+            view.background = name
+        remember()
+    stores, sample, program = dict(avatar=avatars, background=backgrounds), None, Program()
+
+    def preview(who, where, w, h, t):
+        """The avatar's card as it would look"""
+        nonlocal sample
+        if not sample or (sample.wanted, sample.background) != (who, where):
+            sample = View(who, glide=False, background=where)
+            sample.keys, sample.wanted = False, who
+        return sample.companion(w, h, feed.data, t)
+
+    def show(new=None):
+        """Open a box over the dashboard, or close it"""
+        nonlocal box, last
+        box, last = new, []
+        view.help = False
+        tty.setcbreak(fd)
+        if box:  # Ctrl-C and Ctrl-V are ordinary keys in the box
+            mode = termios.tcgetattr(fd)
+            mode[3] &= ~(termios.ISIG | termios.IEXTEN)
+            termios.tcsetattr(fd, termios.TCSANOW, mode)
     try:
         tty.setcbreak(fd)
-        write("\x1b[?1049h\x1b[?25l\x1b[2J")
+        # clicks only inside tmux: elsewhere the mouse should go on selecting and pasting
+        write("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[2J" + (OPEN if os.environ.get("TMUX") else ""))
         dims, seen, check, last = None, True, 0, []
         while True:
             t0, now = time.monotonic(), os.get_terminal_size(fd)
             if t0 - check > 2:
                 seen, check = watched(), t0
                 feed.seen = seen
+                if not box and program.renewed():  # a new version was installed: go on with that one
+                    write(CLOSE + "\x1b[?2004l")
+                    sys.stdout.flush()
+                    termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+                    program.restart()
                 if config.stamp() != stamp:  # "voxtop avatar ..." in another window takes effect here
                     stamp, conf = config.stamp(), config.load()
                     view.avatar = Avatar(conf["avatar"]) if conf["avatar"] != "off" else None
@@ -170,52 +244,80 @@ def ui(args):
             if now != dims:
                 dims, last = now, []
                 write("\x1b[2J")
+            if isinstance(box, AddPicture) and box.done:
+                use(*box.done)
+                show()
             if seen or not last:
-                lines = view.frame(feed.data, *dims, sort=sort, mine=mine)
+                lines = box.draw(dims[0] - 1, dims[1], t0) if box else view.frame(feed.data, *dims, sort=sort, mine=mine)
                 # send only the lines that changed; the erase paints the spare last column
                 write("".join(f"\x1b[{i + 1}H{l[:-len(draw.RST)]}\x1b[K{draw.RST}" for i, l in enumerate(lines)
                               if i >= len(last) or last[i] != l))
                 sys.stdout.flush()
                 last = lines
-            wait = (1 / FPS if view.moving or view.animated else .25) - (time.monotonic() - t0) if seen else 2
+            wait = (1 / FPS if box or view.moving or view.animated else .25) - (time.monotonic() - t0) if seen else 2
+            if keys.buf:
+                wait = .05
             if select.select([fd], [], [], max(.01, wait))[0]:
-                raw = os.read(fd, 64).decode(errors="ignore").lower()
+                raw = os.read(fd, 4096)
                 if not raw:
                     return 0
-                if view.help or raw[0] == "?":
+                events = keys.feed(raw)
+            else:
+                events = keys.idle()
+            for what, k in events:
+                if box:
+                    box.key(what, k)
+                    kind = box.kind
+                    if box.closed:
+                        show()
+                    elif isinstance(box, Library) and box.add:
+                        show(AddPicture(stores, kind))
+                    continue
+                if what == "paste":  # a picture pasted or dropped on the dashboard itself
+                    show(AddPicture(stores, kind, k))
+                    continue
+                if what == "click":  # on the name of a key: that key; on the avatar: stroke it
+                    k = "" if view.help else view.clicked(last, *k)
+                elif what in ("left", "right") and view.avatar and not view.help:
+                    view.avatar.turned = (view.avatar.turned + (1 if what == "right" else -1)) % 12
+                    continue
+                else:
+                    k = k.lower() if what == "char" else ""
+                if view.help or k == "?":
                     view.help = not view.help
-                    if raw[0] != "q":
+                    if k != "q":
                         continue
-                for k in raw if raw.isalpha() else raw[0]:  # several quick keys may arrive together
-                    if k == "q":
-                        leave()
-                        return 0
-                    if k in "cmgt":
-                        sort = k
-                    elif k == "u":
-                        mine = not mine
-                    elif k == "p":
-                        conf["panel"] = view.next_panel()
-                    elif k == "a":
-                        every = names()
-                        at = every.index(conf["avatar"]) + 1 if conf["avatar"] in every else 0
-                        conf["avatar"] = every[at % len(every)]
-                        view.avatar = Avatar(conf["avatar"])
-                    elif k == "b":
-                        every = backgrounds.names()
-                        at = every.index(conf["background"]) + 1 if conf["background"] in every else 0
-                        conf["background"] = view.background = every[at % len(every)]
-                    if k in "abp" and not args.demo:
-                        try:
-                            config.save(avatar=conf["avatar"], background=conf["background"], panel=conf["panel"])
-                            stamp = config.stamp()
-                        except OSError:
-                            pass  # a read-only home: the change just is not remembered
+                if k == "q":
+                    leave()
+                    return 0
+                if k in ("c", "m", "g", "t"):
+                    sort = k
+                elif k == "u":
+                    mine = not mine
+                elif k == "i":
+                    show(AddPicture(stores, kind))
+                elif k == "l":
+                    show(Library(stores, conf, use, preview, kind))
+                elif k == " " and view.avatar:
+                    view.avatar.pet(time.monotonic())
+                elif k == "p":
+                    conf["panel"] = view.next_panel()
+                elif k == "a":
+                    every = names()
+                    at = every.index(conf["avatar"]) + 1 if conf["avatar"] in every else 0
+                    conf["avatar"] = every[at % len(every)]
+                    view.avatar = Avatar(conf["avatar"])
+                elif k == "b":
+                    every = backgrounds.names()
+                    at = every.index(conf["background"]) + 1 if conf["background"] in every else 0
+                    conf["background"] = view.background = every[at % len(every)]
+                if k in ("a", "b", "p"):
+                    remember()
     except KeyboardInterrupt:
         leave()
         return 0
     finally:
-        write("\x1b[?25h\x1b[?1049l")
+        write(CLOSE + "\x1b[?2004l\x1b[?25h\x1b[?1049l")
         sys.stdout.flush()
         termios.tcsetattr(fd, termios.TCSADRAIN, saved)
 
@@ -241,6 +343,13 @@ def look(args, what, store, busy, kinds):
             if config.load()[what] == args.remove:
                 config.save(**{what: first})
                 print(f"Your {what} is now {first}.")
+            return 0
+        if args.rename:
+            old, new = args.rename
+            name = store.rename(old, new)
+            if config.load()[what] == old:
+                config.save(**{what: name})
+            print(f"{old} is now called {name}.")
             return 0
         if args.source in (None, "list"):
             now = config.load()[what]
@@ -274,7 +383,7 @@ def settings(args):
         args.key = "color"
     if args.key and args.value is not None:
         if args.key in ("avatar", "background"):
-            args.source, args.name, args.remove = args.value, None, None
+            args.source, args.name, args.remove, args.rename = args.value, None, None, None
             return {"avatar": avatar, "background": background}[args.key](args)
         if args.key == "queue":
             from .queues import QueueWatch, clean, run
@@ -311,7 +420,7 @@ def main():
         pass
     p = argparse.ArgumentParser(prog="voxtop", description="Watch a server, its queue and its GPUs, with a 3D companion. "
                                 "Without a command it opens in its own tmux session.",
-                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | p side panel | ? all keys | q quit")
+                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | i add your picture | l your collection | space stroke the companion | p side panel | ? all keys | q quit")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", metavar="command")
 
@@ -334,6 +443,7 @@ def main():
         c.add_argument("source", nargs="?", help=f"{what} name, link or file{off}")
         c.add_argument("--name", help=f"name for a new {what}")
         c.add_argument("--remove", metavar="NAME", help=f"delete one of your {what}s")
+        c.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"), help=f"rename one of your {what}s")
     c = sub.add_parser("set", help="show or change settings")
     c.add_argument("key", nargs="?", choices=[*sorted(config.DEFAULTS), "colour"], metavar="KEY", help="avatar, background, color, panel or queue")
     c.add_argument("value", nargs="?")

@@ -9,6 +9,7 @@ GLOWS = {"sleep": (74, 92, 150), "calm": (90, 230, 255), "work": (120, 255, 170)
 TINTS = {"sleep": (24, 30, 64, .28), "hot": (255, 62, 30, .26)}
 BOB = {"sleep": 5.5, "calm": 3.2, "work": .9, "hot": .7}  # seconds for one breath or bounce
 SWAY, TURN, TURN_EVERY = 8., 3., 45.                      # seconds
+TRICKS, TRICK = ("hop", "spin", "dance"), 2.6             # when stroked; seconds
 CACHED_CELLS = 60000                                      # all avatars together: some 190 frames of 26 x 12 cells
 
 
@@ -35,6 +36,10 @@ def custom():
     except OSError:
         return []
     return sorted(n for n in found if n and clean(n) == n and n not in models.BUILTIN)
+
+
+def builtin(name):
+    return name in models.BUILTIN
 
 
 def names():
@@ -94,6 +99,26 @@ def remove(name):
         raise ArtError(f"could not remove {name} ({e.strerror})")
 
 
+def rename(old, new):
+    """-> the new name, made safe for a file"""
+    given, new = new, clean(new)
+    if builtin(old):
+        raise ArtError(f"{old} is built in and keeps its name")
+    if not new:
+        raise ArtError(f"use the letters a-z and digits for the name, not {given!r}")
+    if new == old:
+        return new
+    if new in names():
+        raise ArtError(f"there is already an avatar called {new}")
+    try:
+        os.rename(path_of(old), path_of(new))
+    except FileNotFoundError:
+        raise ArtError(f"no such avatar: {old}")
+    except OSError as e:
+        raise ArtError(f"could not rename {old} ({e.strerror})")
+    return new
+
+
 # ---------------------------------------------------------------- figures
 @functools.lru_cache(4)
 def figure(name, stamp):
@@ -128,10 +153,30 @@ class Avatar:
             self.name, stamp = "bit", None
             self.clip, self.seconds, self.box = figure("bit", None)
         self.key = self.name, stamp
+        self.turned, self.trick, self.petted = 0, None, 0  # by the arrow keys; (which, since when); how often
         self.has_eyes = any(mat in (models.EYE_TOP, models.EYE_LOW) for f in self.clip for _, _, mat, _ in f)
+
+    def pet(self, t):
+        """It is stroked: a little show of a few seconds"""
+        self.trick = TRICKS[self.petted % len(TRICKS)], t
+        self.petted += 1
+
+    def happy(self, t):
+        """How far the little show is, 0 to 1, or None"""
+        k = (t - self.trick[1]) / TRICK if self.trick else 1
+        return k if 0 <= k < 1 else None
 
     def pose(self, t, mood):
         """Everything that changes the picture, in steps coarse enough to come round again."""
+        k = self.happy(t)
+        if k is not None:
+            yaw, lift, shift = 0, round(3 * abs(math.sin(4 * math.pi * k))), 0
+            if self.trick[0] == "spin":
+                yaw = round(48 * k * k * (3 - 2 * k)) % 24 * math.pi / 12
+            elif self.trick[0] == "dance":
+                yaw, shift = round(5 * wave(k, 1 / 3)) * .12, round(3 * wave(k, 1 / 3))
+            frame = int(t / self.seconds * len(self.clip)) % len(self.clip) if len(self.clip) > 1 and self.seconds > 0 else 0
+            return round(yaw + self.turned * math.pi / 6, 3), lift, shift, self.has_eyes and int(k * 12) % 4 == 3, frame, -1
         asleep = mood == "sleep"
         yaw = round((3 if asleep else 6) * wave(t, 2 * SWAY if asleep else SWAY)) * .08
         spin = t % TURN_EVERY - (TURN_EVERY - TURN)
@@ -144,7 +189,7 @@ class Avatar:
         blink = self.has_eyes and (asleep or t % 4.7 < .2 or t % 14.1 < .6 and t % 14.1 > .38)
         frame = int(t / self.seconds * len(self.clip)) % len(self.clip) if len(self.clip) > 1 and self.seconds > 0 else 0
         snore = int(t / .75) % 6 if asleep else -1
-        return round(yaw, 3), lift, shiver, blink, frame, snore
+        return round(yaw + self.turned * math.pi / 6, 3), lift, shiver, blink, frame, snore
 
     def draw(self, w, h, t, mood, paper):
         """h rows of w (glyph, ink, paper, bold). paper(x, y) is the colour behind cell x, y of this picture."""

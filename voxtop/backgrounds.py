@@ -239,6 +239,10 @@ def path_of(name):
     return os.path.join(folder(), name + ".json")
 
 
+def builtin(name):
+    return name == "room" or name in PLACES
+
+
 def names():
     try:
         mine = sorted(f[:-5] for f in os.listdir(folder()) if f.endswith(".json") and clean(f[:-5]) == f[:-5])
@@ -305,3 +309,23 @@ def remove(name):
         raise ArtError(f"no such background: {name}")
     except OSError as e:
         raise ArtError(f"could not remove {name} ({e.strerror})")
+
+
+def rename(old, new):
+    """-> the new name, made safe for a file"""
+    given, new = new, clean(new)
+    if builtin(old):
+        raise ArtError(f"{old} is built in and keeps its name")
+    if not new:
+        raise ArtError(f"use the letters a-z and digits for the name, not {given!r}")
+    if new == old:
+        return new
+    if new in names():
+        raise ArtError(f"there is already a background called {new}")
+    try:
+        os.rename(path_of(old), path_of(new))
+    except FileNotFoundError:
+        raise ArtError(f"no such background: {old}")
+    except OSError as e:
+        raise ArtError(f"could not rename {old} ({e.strerror})")
+    return new

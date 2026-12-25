@@ -3,7 +3,7 @@ import collections, math, os, pwd, re, textwrap, time
 
 from . import draw
 from .draw import *  # the drawing kit is this module's vocabulary
-from .avatars import Avatar
+from .avatars import TRICK, Avatar, wave
 from . import backgrounds
 
 REFRESH = 2.0  # seconds between samples
@@ -81,6 +81,7 @@ def owner(j):
     return "you" if j["uid"] == os.getuid() else "system" if j["uid"] < 1000 else j["user"]
 
 
+LOVE = ("Again! Again!", "Hehe, that tickles!", "You are my favourite user.", "Best server in the world.", "Wheee!", "I am a little dizzy now.")
 MOODS = {"sleep": ("napping", "#8f7bff"), "calm": ("watching", "#38b6f0"), "work": ("working", "#1fc98d"), "hot": ("overheating", "#ff6a4d")}
 
 
@@ -129,6 +130,7 @@ class View:
         self.shown, self.cache, self.moving, self.glide = {}, {}, False, glide
         self.avatar, self.panel = Avatar(avatar) if avatar != "off" else None, panel
         self.animated = False  # the avatar is on screen and needs frames
+        self.keys, self.pet_at = True, None  # name the keys on the avatar's card; where that card is
         self.help, self.now = False, None  # show the keys; the panels on screen
 
     def cached(self, slot, key, make):
@@ -336,10 +338,13 @@ class View:
 
     def companion(self, w, h, s, t):
         """The 3D avatar in its server room, with a speech bubble."""
-        state = mood(s)
+        state, happy = mood(s), self.avatar.happy(t)
         word, tint = MOODS[state]
         hue = rgb(tint)
-        say = thoughts(s) or ["All good."]
+        say, since = thoughts(s) or ["All good."], t % 7
+        if happy is not None:
+            n, name = self.avatar.petted, self.avatar.name.capitalize()
+            say, since = ["Mmh? Oh, hello!" if state == "sleep" else f"Hello! I am {name}." if n == 1 else LOVE[n % len(LOVE)]], happy * TRICK
         lines, room = [], w - 8
         for text in [say[int(t / 7) % len(say)]]:
             lines = textwrap.wrap(text, room)[:3]
@@ -358,17 +363,23 @@ class View:
         name = cut(self.avatar.name.capitalize(), w - len(word) - 7)
         heading(c, name, hue, word, mix(hue, (255, 255, 255), .35))
         x = 6 + len(name)
-        if x + 5 + len(word) < w:  # the keys that change it
-            c.text(x, 1, "a b", SOFT, True)
-            if x + 13 + len(word) < w:
-                c.text(x + 4, 1, "change", MUTED)
-        for y, row in enumerate(self.avatar.draw(fw, fh, t, state, lambda x, y: base.paper(2 + x, 2 + y))):
+        if self.keys and x + 9 + len(word) < w:  # the keys that change it
+            c.text(x, 1, "a b i l", SOFT, True)
+            if x + 17 + len(word) < w:
+                c.text(x + 8, 1, "change", MUTED)
+        for y, row in enumerate(self.avatar.draw(fw, fh, t, "calm" if happy is not None and state == "sleep" else state, lambda x, y: base.paper(2 + x, 2 + y))):
             for x, new in enumerate(row):
                 if new[0] != " " or new[2] != base.paper(2 + x, 2 + y):  # the scene shows through empty cells
                     c.c[2 + y][2 + x] = new
+        for i in range(6 if happy is not None else 0):  # hearts rise beside it
+            up = happy * 1.5 - i * .09
+            if 0 < up < 1:
+                x, y = w // 2 + (-1, 1)[i % 2] * (w // 4 + i % 3 * 2) + round(wave(up + i / 3, 1)), floor - 1 - int(up * (floor - 3))
+                if 1 < y < h - 1:
+                    c.text(x, y, "♥", mix((255, 120, 160), c.paper(x, y), max(0, up - .5)), True)
         bw = max(map(len, lines)) + 4
         x0, y0 = (w - bw) // 2, h - 2 - len(lines)
-        tone, typed = mix(mix(CARD, hue, .24), SOFT, .10), int(t % 7 * 45)  # the words appear as if typed
+        tone, typed = mix(mix(CARD, hue, .24), SOFT, .10), int(since * 45)  # the words appear as if typed
         c.text(x0, y0 - 1, "▗" + "▄" * (bw - 2) + "▖", tone)
         c.text(w // 2 - 1, y0 - 1, "▟▙", tone)
         for i, line in enumerate(lines):
@@ -550,6 +561,21 @@ class View:
             c.text(4, 3, "No jobs to show", MUTED)
         return c
 
+    def clicked(self, lines, x, y):
+        """The key that a click at this place stands for"""
+        if not self.pet_at and not 0 <= y < len(lines):
+            return ""
+        text = re.sub(r"\x1b\[[0-9;]*m", "", lines[y]) if y < len(lines) else ""
+        for m in re.finditer(r"\b([cmgtupq]) (CPU|RAM|VRAM|time|mine|all|panel|quit)\b", text):
+            if m.start() <= x < m.end():
+                return m[1]
+        if self.pet_at:
+            x0, y0, w, h = self.pet_at
+            if x0 <= x < x0 + w and y0 <= y < y0 + h:
+                key = next((m[0] for m in re.finditer(r"(?<= )[abil](?= )", text) if m.start() in (x, x - 1, x + 1) and m.start() >= x0), "") if y == y0 + 1 else ""
+                return key or " "
+        return ""
+
     PANELS = ("auto", "memory", "queue", "off")
 
     def next_panel(self):
@@ -601,12 +627,13 @@ class View:
         if H < 1:  # some serial consoles report 0 x 0
             return []
         W, t = max(1, W - 1), time.monotonic() if t is None else t
-        self.animated = False
+        self.animated, self.pet_at = False, None
         if self.help:
             return self.page(W, H, "Keys", (
                 ("c  m  g  t", "sort by CPU, RAM, VRAM, time"), ("u", "only my jobs, or all jobs"), ("a", "next avatar"), ("b", "next background"),
-                ("p", "side panel: memory, queue, none"), ("q", "quit"), ("Ctrl-b  d", "leave it running (inside tmux)"),
-                ("", ""), ("", "Your own:  voxtop avatar LINK"), ("", "           voxtop background LINK"), ("", "Press any key to go back.")))
+                ("i", "add your own picture: link or path"), ("l", "look at all, rename, delete"), ("space", "stroke your companion"),
+                ("< >  arrows", "turn it round"), ("p", "side panel: memory, queue, none"), ("q", "quit"),
+                ("Ctrl-b  d", "leave it running (inside tmux)"), ("", ""), ("", "Press any key to go back.")))
         if W < 59 or H < 12:
             return self.page(W, H, "Window too small", (("", f"This one is {W + 1} x {H}."), ("", "60 x 12 is the least, 154 x 42 looks best.")))
         res = self.resources(s)
@@ -683,6 +710,7 @@ class View:
                 cards.append(stack)
             self.animated = bool(pet)
             if pet:
+                self.pet_at = W - (L - 1) - pet, len(out), pet, rest
                 cards.append(self.companion(pet, rest, s, t))
             row(cards)
         out += [page + " " * W] * (H - len(out))

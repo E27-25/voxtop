@@ -37,6 +37,8 @@ A window of about 154 x 42 or more shows everything; smaller ones leave out the 
 | Key | | Key | |
 |---|---|---|---|
 | `c` `m` `g` `t` | sort by CPU, RAM, VRAM, time | `a` | next avatar |
+| `i` | add your own picture: paste a link or a path | `l` | your collection: preview, rename, delete |
+| `space` | stroke your companion | `←` `→` | turn it round |
 | `u` | only my jobs / all jobs | `p` | side panel: automatic, memory, queue, off |
 | `b` | next background | `?` | show all keys |
 | `q` | quit | `Ctrl-b` `d` | leave it running in tmux |
@@ -51,6 +53,7 @@ voxtop avatar mochi                             # switch
 voxtop avatar https://example.com/my-art.png    # sculpt a new one from a link
 voxtop avatar ~/art/dragon.glb --name dragon    # or from a file
 voxtop avatar --remove dragon                   # delete one of yours
+voxtop avatar --rename dragon smaug             # give it another name
 voxtop avatar off                               # no character
 ```
 
