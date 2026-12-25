@@ -276,7 +276,7 @@ def ui(args):
                 if what == "paste":  # a picture pasted or dropped on the dashboard itself
                     show(AddPicture(stores, kind, k))
                     continue
-                if what == "click":  # on the name of a key: that key; on the avatar: stroke it
+                if what == "click":  # on the name of a key: that key; on the avatar: pet it
                     k = "" if view.help else view.clicked(last, *k)
                 elif what in ("left", "right") and view.avatar and not view.help:
                     view.avatar.turned = (view.avatar.turned + (1 if what == "right" else -1)) % 12
@@ -420,7 +420,7 @@ def main():
         pass
     p = argparse.ArgumentParser(prog="voxtop", description="Watch a server, its queue and its GPUs, with a 3D companion. "
                                 "Without a command it opens in its own tmux session.",
-                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | i add your picture | l your collection | space stroke the companion | p side panel | ? all keys | q quit")
+                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | i add your picture | l your collection | space pet the companion | p side panel | ? all keys | q quit")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", metavar="command")
 

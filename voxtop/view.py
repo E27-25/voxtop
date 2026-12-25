@@ -631,7 +631,7 @@ class View:
         if self.help:
             return self.page(W, H, "Keys", (
                 ("c  m  g  t", "sort by CPU, RAM, VRAM, time"), ("u", "only my jobs, or all jobs"), ("a", "next avatar"), ("b", "next background"),
-                ("i", "add your own picture: link or path"), ("l", "look at all, rename, delete"), ("space", "stroke your companion"),
+                ("i", "add your own picture: link or path"), ("l", "look at all, rename, delete"), ("space", "pet your companion"),
                 ("< >  arrows", "turn it round"), ("p", "side panel: memory, queue, none"), ("q", "quit"),
                 ("Ctrl-b  d", "leave it running (inside tmux)"), ("", ""), ("", "Press any key to go back.")))
         if W < 59 or H < 12:

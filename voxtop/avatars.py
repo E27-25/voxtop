@@ -9,7 +9,7 @@ GLOWS = {"sleep": (74, 92, 150), "calm": (90, 230, 255), "work": (120, 255, 170)
 TINTS = {"sleep": (24, 30, 64, .28), "hot": (255, 62, 30, .26)}
 BOB = {"sleep": 5.5, "calm": 3.2, "work": .9, "hot": .7}  # seconds for one breath or bounce
 SWAY, TURN, TURN_EVERY = 8., 3., 45.                      # seconds
-TRICKS, TRICK = ("hop", "spin", "dance"), 2.6             # when stroked; seconds
+TRICKS, TRICK = ("hop", "spin", "dance"), 2.6             # when petted; seconds
 CACHED_CELLS = 60000                                      # all avatars together: some 190 frames of 26 x 12 cells
 
 
@@ -157,7 +157,7 @@ class Avatar:
         self.has_eyes = any(mat in (models.EYE_TOP, models.EYE_LOW) for f in self.clip for _, _, mat, _ in f)
 
     def pet(self, t):
-        """It is stroked: a little show of a few seconds"""
+        """It is petted: a little show of a few seconds"""
         self.trick = TRICKS[self.petted % len(TRICKS)], t
         self.petted += 1
 

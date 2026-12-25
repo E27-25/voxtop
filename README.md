@@ -38,7 +38,7 @@ A window of about 154 x 42 or more shows everything; smaller ones leave out the 
 |---|---|---|---|
 | `c` `m` `g` `t` | sort by CPU, RAM, VRAM, time | `a` | next avatar |
 | `i` | add your own picture: paste a link or a path | `l` | your collection: preview, rename, delete |
-| `space` | stroke your companion | `←` `→` | turn it round |
+| `space` | pet your companion | `←` `→` | turn it round |
 | `u` | only my jobs / all jobs | `p` | side panel: automatic, memory, queue, off |
 | `b` | next background | `?` | show all keys |
 | `q` | quit | `Ctrl-b` `d` | leave it running in tmux |
