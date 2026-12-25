@@ -255,7 +255,7 @@ class Play(unittest.TestCase):
 
 class Whole(unittest.TestCase):
     def run_keys(self, steps, home):
-        """Runs the real dashboard in a pseudo terminal; steps are (bytes to type, text to wait for)"""
+        """Runs the real dashboard in a pseudo terminal; steps are (bytes to type, pattern to wait for)"""
         pid, fd = pty.fork()
         if not pid:
             os.environ.update(XDG_CONFIG_HOME=home, TERM="xterm-256color", PYTHONDONTWRITEBYTECODE="1")
@@ -269,7 +269,7 @@ class Whole(unittest.TestCase):
                 if keys:
                     os.write(fd, keys)
                 seen, end = "", time.time() + 25
-                while want not in seen:
+                while not re.search(want, seen):
                     self.assertLess(time.time(), end, f"no {want!r} after {keys!r}")
                     if select.select([fd], [], [], .2)[0]:
                         try:
@@ -303,7 +303,7 @@ class Whole(unittest.TestCase):
             status = self.run_keys([(b"", "CPU"), (b"i", "Add your picture"), (b"\x03", "Jobs"),  # Ctrl-C only cancels
                                     (b"i", "Paste a link"), (paste, "Found the file"), (b"\r", "My-cat"),
                                     (paste, "Found the file"), (b"\t\r", "My-cat"),
-                                    (b"l", "Your collection"), (b"\x1b", "Jobs"), (b" ", "I am My-cat")], home)
+                                    (b"l", "Your collection"), (b"\x1b", "Jobs"), (b" ", "I am My-cat|Oh, hello!")], home)  # on an idle machine it was asleep
             self.assertEqual(status, 0)
             with open(os.path.join(home, "voxtop", "config.json")) as f:
                 text = f.read()
