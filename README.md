@@ -167,6 +167,19 @@ JPEG, WebP and BMP need [Pillow](https://python-pillow.org) or ffmpeg. Please us
 
 </details>
 
+### Show the real picture (HD)
+
+Press <kbd>h</kbd>, or run `voxtop set quality hd`. Your picture is then shown as it is, cut out from its background, and it still
+breathes, hops, spins and sleeps. Bit and Bao have HD versions of their own.
+
+<p><img src="docs/hd.gif" alt="Three voxtop cards side by side: the panda Bao in the pixel look, the same card with a furry HD panda, and a glossy HD robot" width="100%"></p>
+
+- **It is a choice:** the pixel look stays the default, and <kbd>h</kbd> switches back. The other built-in characters only come in pixels.
+- **Your terminal has to show pictures.** Tested with the terminal engine of VS Code, also inside tmux 3.3 or newer. Kitty and Ghostty use the
+  same method outside tmux, but have not been tested. If a terminal cannot do it, your companion says so and stays in pixels.
+- **It sends more data** over ssh: up to about 400 KB each second while you are looking.
+- **Added your picture with an older version?** Add it once more.
+
 ### Change the background
 
 Press <kbd>b</kbd> for the next one. The small lights in each place are your real CPU threads (in the room, the blue ones).
@@ -195,8 +208,9 @@ Calm pictures with little detail work best, because the character stands in fron
 | <kbd>i</kbd> | add your own picture | <kbd>l</kbd> | your collection |
 | <kbd>space</kbd> | pet your companion | <kbd>←</kbd> <kbd>→</kbd> | turn it round |
 | <kbd>c</kbd> <kbd>m</kbd> <kbd>g</kbd> <kbd>t</kbd> | sort by CPU, RAM, VRAM, time | <kbd>u</kbd> | only my jobs / all jobs |
-| <kbd>p</kbd> | side panel: automatic, memory, queue, off | <kbd>?</kbd> | show all keys |
-| <kbd>Ctrl-b</kbd> <kbd>d</kbd> | leave it running in tmux | <kbd>q</kbd> | quit |
+| <kbd>p</kbd> | side panel: automatic, memory, queue, off | <kbd>h</kbd> | HD or pixel look |
+| <kbd>Ctrl-b</kbd> <kbd>d</kbd> | leave it running in tmux | <kbd>?</kbd> | show all keys |
+| <kbd>q</kbd> | quit | | |
 
 Inside tmux you can also click: on the names of the keys, on the buttons, and on your companion. Hold <kbd>Shift</kbd> to select text as usual.
 You can also paste a link or path straight onto the dashboard.

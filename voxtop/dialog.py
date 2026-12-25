@@ -32,6 +32,15 @@ class Keys:
                 out.append(("paste", b[6:end].decode("utf-8", "ignore")))
                 self.buf = b[end + 6:]
                 continue
+            if b.startswith(b"\x1b_"):  # the terminal answers a question about pictures
+                end = b.find(b"\x1b\\")
+                if end < 0:
+                    if len(b) > 500:
+                        self.buf = b""
+                    break
+                out.append(("answer", b[2:end].decode("ascii", "ignore")))
+                self.buf = b[end + 2:]
+                continue
             if b[:1] == b"\x1b":
                 m = re.match(rb"\x1b(\[[0-?]*[ -/]*[@-~]|O[@-~])", b)
                 if not m:
@@ -61,7 +70,7 @@ class Keys:
 
     def idle(self):
         """Nothing followed: a lone escape byte was the Esc key"""
-        alone, self.buf = self.buf == b"\x1b", self.buf if self.buf.startswith(b"\x1b[200~") else b""
+        alone, self.buf = self.buf == b"\x1b", self.buf if self.buf.startswith((b"\x1b[200~", b"\x1b_G")) else b""
         return [("esc", "")] if alone else []
 
 

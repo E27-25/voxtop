@@ -12,6 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/app"
 mkdir "$tmp/app/voxtop"
 cp voxtop/*.py "$tmp/app/voxtop/"
+cp -r voxtop/loops "$tmp/app/voxtop/"
 printf 'import sys\nfrom voxtop.cli import main\nsys.exit(main())\n' > "$tmp/app/__main__.py"
 python3 -m zipapp "$tmp/app" -o "$tmp/voxtop" -p "/usr/bin/env python3" -c
 mkdir -p "$dir"

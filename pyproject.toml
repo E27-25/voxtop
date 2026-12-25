@@ -24,5 +24,8 @@ Homepage = "https://github.com/E27-25/voxtop"
 [tool.setuptools]
 packages = ["voxtop"]
 
+[tool.setuptools.package-data]
+voxtop = ["loops/*.z"]
+
 [tool.setuptools.dynamic]
 version = { attr = "voxtop.__version__" }

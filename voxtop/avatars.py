@@ -2,7 +2,7 @@
 import functools, json, math, os, re, tempfile, urllib.parse
 from collections import OrderedDict
 
-from . import art, models, render
+from . import art, hd, models, render
 from .art import ArtError
 
 GLOWS = {"sleep": (74, 92, 150), "calm": (90, 230, 255), "work": (120, 255, 170), "hot": (255, 104, 70)}
@@ -152,6 +152,8 @@ class Avatar:
         except (ArtError, OSError, ValueError, TypeError, ArithmeticError, RecursionError):
             self.name, stamp = "bit", None
             self.clip, self.seconds, self.box = figure("bit", None)
+        self.sheet = hd.bundled(self.name) if self.name in models.BUILTIN else self.clip.hd
+        self.hd, self.shown = False, None  # draw the real picture? then: (x, y, columns, rows), mood and pose
         self.key = self.name, stamp
         self.turned, self.trick, self.petted = 0, None, 0  # by the arrow keys; (which, since when); how often
         self.has_eyes = any(mat in (models.EYE_TOP, models.EYE_LOW) for f in self.clip for _, _, mat, _ in f)
@@ -196,6 +198,9 @@ class Avatar:
         if w < 1 or h < 1:
             return []
         mood = mood if mood in GLOWS else "calm"
+        if self.hd and self.sheet and w >= 8 and h >= 4:
+            return self.leave_room(w, h, max(0., float(t)), mood, paper)
+        self.shown = None
         card = tuple([tuple(paper(x, y)) for y in range(h) for x in range(w)])
         pose = self.pose(max(0., float(t)), mood)
         key, cache = (self.key, w, h, mood, pose, card), Avatar.frames_drawn
@@ -206,6 +211,17 @@ class Avatar:
                 cache.popitem(last=False)
         cache[key] = rows
         return [list(r) for r in rows]
+
+    def leave_room(self, w, h, t, mood, paper):
+        """HD: the cells stay empty, and .shown says which picture belongs over them"""
+        rows = [[(" ", paper(x, y), paper(x, y), False) for x in range(w)] for y in range(h)]
+        x0, y0, cols, tall = hd.fit(self.sheet, w, h - (h > 9))
+        self.shown = (x0, y0 + (h > 9), cols, tall), mood, hd.pose(self.sheet, t, mood, self.happy(t), self.trick[0] if self.trick else "")
+        for i in range(min(3, int(t / .75) % 6 + 1) if mood == "sleep" else 0):  # z z z above the head
+            x, y = w // 2 + w // 4 + i * 2, y0 + 1 - i
+            if 0 <= x < w and 0 <= y < h:
+                rows[y][x] = ("zzZ"[i], (150, 168, 225), paper(x, y), True)
+        return rows
 
     def paint(self, w, h, mood, pose, card):
         yaw, lift, shiver, blink, frame, snore = pose

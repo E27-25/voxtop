@@ -179,7 +179,7 @@ def once(args):
 
 
 def ui(args):
-    from . import avatars, backgrounds
+    from . import avatars, backgrounds, hd
     from .avatars import Avatar, names
     from .dialog import CLOSE, OPEN, AddPicture, Keys, Library
     from .view import View
@@ -196,7 +196,7 @@ def ui(args):
         nonlocal stamp
         if not args.demo:
             try:
-                config.save(avatar=conf["avatar"], background=conf["background"], panel=conf["panel"])
+                config.save(**{k: conf[k] for k in ("avatar", "background", "panel", "quality")})
                 stamp = config.stamp()
             except OSError:
                 pass  # a read-only home: the change just is not remembered
@@ -208,6 +208,17 @@ def ui(args):
         else:
             view.background = name
         remember()
+    screen, asked, tries, drawn, noted = hd.Screen(write), 0, 0, None, 0
+
+    def dress():
+        """Real picture or voxels: what was chosen, if there is a picture and the terminal can show it"""
+        if view.avatar:
+            view.avatar.hd = conf["quality"] == "hd" and bool(screen.works)
+        view.note = "" if time.monotonic() > noted or not view.avatar else (
+            "Back to pixels!" if conf["quality"] != "hd" else "One moment..." if screen.works is None else
+            "This terminal cannot show pictures, so I stay in pixels." if not screen.works else "This is the real me!" if view.avatar.sheet else
+            "I only come in pixels. Bit, Bao and your own pictures have HD." if avatars.builtin(view.avatar.name) else
+            "Add my picture once more with i, then I can be HD.")
     stores, sample, program = dict(avatar=avatars, background=backgrounds), None, Program()
 
     def preview(who, where, w, h, t):
@@ -232,12 +243,17 @@ def ui(args):
         tty.setcbreak(fd)
         # clicks only inside tmux: elsewhere the mouse should go on selecting and pasting
         write("\x1b[?1049h\x1b[?25l\x1b[?2004h\x1b[2J" + (OPEN if os.environ.get("TMUX") else ""))
-        dims, seen, check, last = None, True, 0, []
+        dims, seen, check, last, who = None, True, 0, [], None
         while True:
             t0, now = time.monotonic(), os.get_terminal_size(fd)
             if t0 - check > 2:
                 seen, check = watched(), t0
                 feed.seen = seen
+                if conf["quality"] == "hd" and seen and screen.pane:  # another terminal may be looking now
+                    now_who = screen.tmux("list-clients", "-t", screen.pane, "-F", "#{client_name} #{client_created} #{client_termtype}")
+                    if who not in (None, now_who):
+                        screen.works, tries, asked = None, 0, 0
+                    who, drawn = now_who, None  # and tmux may have painted over the picture
                 if not box and program.renewed():  # a new version was installed: go on with that one
                     write(CLOSE + "\x1b[?2004l")
                     sys.stdout.flush()
@@ -247,19 +263,48 @@ def ui(args):
                     stamp, conf = config.stamp(), config.load()
                     view.avatar = Avatar(conf["avatar"]) if conf["avatar"] != "off" else None
                     view.panel, view.background = conf["panel"], conf["background"]
+                    if not screen.works:
+                        screen.works, asked, tries = None, 0, 0
             if now != dims:
                 dims, last = now, []
+                screen.clear()
+                screen.locate()
                 write("\x1b[2J")
+            if conf["quality"] == "hd" and seen and screen.works is None and t0 - asked > 1:
+                asked, tries = t0, tries + 1
+                if tries > 3:
+                    screen.works = False
+                else:
+                    screen.ask()
+            dress()
             if isinstance(box, AddPicture) and box.done:
                 use(*box.done)
                 show()
             if seen or not last:
                 lines = box.draw(dims[0] - 1, dims[1], t0) if box else view.frame(feed.data, *dims, sort=sort, mine=mine)
+                shot = None if box else view.picture
+                x0 = view.pet_at[0] if shot else 0
                 # send only the lines that changed; the erase paints the spare last column
-                write("".join(f"\x1b[{i + 1}H{l[:-len(draw.RST)]}\x1b[K{draw.RST}" for i, l in enumerate(lines)
-                              if i >= len(last) or last[i] != l))
+                fresh = [(i, l) for i, l in enumerate(lines) if i >= len(last) or last[i] != l]
+                if shot and last:  # and leave the companion's cells alone when only the rest of the line is new
+                    for i, l in fresh:
+                        (a, b), (c, d) = hd.split(l[:-len(draw.RST)], x0), hd.split(last[i][:-len(draw.RST)], x0)
+                        write((f"\x1b[{i + 1}H{a}{draw.RST}" if a != c else "") + (f"\x1b[{i + 1};{x0 + 1}H{b}\x1b[K{draw.RST}" if b != d else ""))
+                else:
+                    write("".join(f"\x1b[{i + 1}H{l[:-len(draw.RST)]}\x1b[K{draw.RST}" for i, l in fresh))
                 sys.stdout.flush()
                 last = lines
+                if shot:
+                    (x, y, rows), feel, step = shot
+                    state = view.avatar.key, shot, x0, view.pet_at[1]
+                    if state != drawn or fresh or not screen.shown:
+                        if screen.pane and fresh:
+                            time.sleep(.025)  # tmux paints a little after it is told to
+                        screen.show(hd.picture(view.avatar.sheet, feel, step), x0 + x, view.pet_at[1] + y, rows)
+                        sys.stdout.flush()
+                    drawn = state
+                elif screen.shown:
+                    screen.clear()
             wait = (1 / FPS if box or view.moving or view.animated else .25) - (time.monotonic() - t0) if seen else 2
             if keys.buf:
                 wait = .05
@@ -271,6 +316,9 @@ def ui(args):
             else:
                 events = keys.idle()
             for what, k in events:
+                if what == "answer":
+                    screen.answer(k)
+                    continue
                 if box:
                     box.key(what, k)
                     kind = box.kind
@@ -313,11 +361,14 @@ def ui(args):
                     at = every.index(conf["avatar"]) + 1 if conf["avatar"] in every else 0
                     conf["avatar"] = every[at % len(every)]
                     view.avatar = Avatar(conf["avatar"])
+                elif k == "h":
+                    conf["quality"] = "pixel" if conf["quality"] == "hd" else "hd"
+                    screen.works, asked, tries, noted = None, 0, 0, time.monotonic() + 6
                 elif k == "b":
                     every = backgrounds.names()
                     at = every.index(conf["background"]) + 1 if conf["background"] in every else 0
                     conf["background"] = view.background = every[at % len(every)]
-                if k in ("a", "b", "p"):
+                if k in ("a", "b", "p", "h"):
                     remember()
     except KeyboardInterrupt:
         leave()
@@ -397,7 +448,7 @@ def settings(args):
                 QueueWatch(args.value)
             except ValueError as e:
                 sys.exit(f"voxtop: {e}")
-        if args.key in ("panel", "color") and args.value not in config.CHOICES[args.key]:
+        if args.key in config.CHOICES and args.value not in config.CHOICES[args.key]:
             sys.exit(f"voxtop: {args.key} is one of {', '.join(config.CHOICES[args.key])}")
         if args.key == "queue" and args.value.startswith("folder:"):  # the dashboard may start in another directory
             args.value = "folder:" + os.path.abspath(os.path.expanduser(args.value[7:].strip()))
@@ -426,7 +477,7 @@ def main():
         pass
     p = argparse.ArgumentParser(prog="voxtop", description="Watch a server, its queue and its GPUs, with a 3D companion. "
                                 "Without a command it opens in its own tmux session.",
-                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | i add your picture | l your collection | space pet the companion | p side panel | ? all keys | q quit")
+                                epilog="Keys: c m g t sort by CPU, RAM, VRAM, time | u only my jobs | a next avatar | b next background | i add your picture | l your collection | space pet the companion | h HD or pixel look | p side panel | ? all keys | q quit")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", metavar="command")
 
@@ -451,7 +502,7 @@ def main():
         c.add_argument("--remove", metavar="NAME", help=f"delete one of your {what}s")
         c.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"), help=f"rename one of your {what}s")
     c = sub.add_parser("set", help="show or change settings")
-    c.add_argument("key", nargs="?", choices=[*sorted(config.DEFAULTS), "colour"], metavar="KEY", help="avatar, background, color, panel or queue")
+    c.add_argument("key", nargs="?", choices=[*sorted(config.DEFAULTS), "colour"], metavar="KEY", help="avatar, background, color, panel, quality or queue")
     c.add_argument("value", nargs="?")
     args = p.parse_args()
     if args.command in ("ui", "demo"):

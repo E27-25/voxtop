@@ -30,6 +30,7 @@ class Clip(list):
     def __init__(self, frames, seconds=0.):
         super().__init__(frames)
         self.seconds = seconds or len(self) / 8
+        self.hd = None  # the real picture, see hd.py
 
 
 # ---------------------------------------------------------------- fetching
@@ -884,7 +885,13 @@ def convert(src):
         if ext == ".obj" or re.search(rb"^v\s+-?[\d.]", head, re.M) and b"\0" not in head:
             return Clip(obj(data.decode("utf-8", "ignore"), lambda name: beside(address, name)))
         frames, seconds = pictures(data)
-        return Clip(voxelise(frames), seconds)
+        clip = Clip(voxelise(frames), seconds)
+        try:  # the real picture as well, for the HD look
+            from . import hd
+            clip.hd = hd.make(frames if len(frames) > 1 else pictures(data, 1024)[0], seconds, cutout)
+        except (ArtError, MemoryError):
+            pass
+        return clip
     except (LookupError, struct.error, ValueError, TypeError, AttributeError, ArithmeticError, RecursionError) as e:
         raise ArtError(f"the file is damaged or uses something unsupported ({type(e).__name__})")
 
@@ -900,7 +907,8 @@ def pack(clip):
             flat += [colours.setdefault(tuple(col), len(colours)), mat,
                      -1 if normal is None else normals.setdefault(tuple(round(v * 25) for v in normal), len(normals))]
         frames.append([[v for p in points for v in p], flat])
-    return {"voxtop": 1, "seconds": round(clip.seconds, 2), "colours": list(colours), "normals": list(normals), "frames": frames}
+    out = {"voxtop": 1, "seconds": round(clip.seconds, 2), "colours": list(colours), "normals": list(normals), "frames": frames}
+    return {**out, "hd": clip.hd.pack()} if clip.hd else out
 
 
 def unpack(d):
@@ -929,7 +937,11 @@ def unpack(d):
             if not 0 < len(faces) <= 20000:
                 raise ValueError
             frames.append(faces)
-        return Clip(frames, min(600., max(0., float(d["seconds"]))))
+        clip = Clip(frames, min(600., max(0., float(d["seconds"]))))
+        if "hd" in d:
+            from . import hd
+            clip.hd = hd.unpack(d["hd"])
+        return clip
     except (LookupError, ValueError, TypeError, AttributeError):
         raise ArtError("the stored avatar is damaged; add it again")
 

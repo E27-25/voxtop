@@ -3,10 +3,11 @@ import json, os
 
 FOLDER = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "voxtop")
 PATH = os.path.join(FOLDER, "config.json")
-DEFAULTS = {"avatar": "bit", "background": "room", "queue": "auto", "panel": "auto", "color": "auto"}
-CHOICES = {"panel": ("auto", "memory", "queue", "off"), "color": ("auto", "full", "256")}
+DEFAULTS = {"avatar": "bit", "background": "room", "queue": "auto", "panel": "auto", "color": "auto", "quality": "pixel"}
+CHOICES = {"panel": ("auto", "memory", "queue", "off"), "color": ("auto", "full", "256"), "quality": ("pixel", "hd")}
 HELP = {"avatar": "name of an avatar, or off", "background": "name of a background", "queue": "auto, off, folder:PATH or command:CMD",
-        "panel": "auto, memory, queue or off", "color": "auto, full or 256"}
+        "panel": "auto, memory, queue or off", "color": "auto, full or 256",
+        "quality": "pixel, or hd: the real picture, in terminals that can show pictures"}
 
 
 def load():

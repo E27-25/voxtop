@@ -131,6 +131,7 @@ class View:
         self.avatar, self.panel = Avatar(avatar) if avatar != "off" else None, panel
         self.animated = False  # the avatar is on screen and needs frames
         self.keys, self.pet_at = True, None  # name the keys on the avatar's card; where that card is
+        self.note, self.picture = "", None  # what the avatar has to say first; the real picture over its card, if any
         self.help, self.now = False, None  # show the keys; the panels on screen
 
     def cached(self, slot, key, make):
@@ -345,6 +346,8 @@ class View:
         if happy is not None:
             n, name = self.avatar.petted, self.avatar.name.capitalize()
             say, since = ["Mmh? Oh, hello!" if state == "sleep" else f"Hello! I am {name}." if n == 1 else LOVE[n % len(LOVE)]], happy * TRICK
+        if self.note:
+            say, since = [self.note], 9
         lines, room = [], w - 8
         for text in [say[int(t / 7) % len(say)]]:
             lines = textwrap.wrap(text, room)[:3]
@@ -353,7 +356,9 @@ class View:
             lines = textwrap.wrap(text, room)[:3]
         fh, fw = max(4, h - 8 if h > 15 else h - 7), w - 4
         floor = 2 + fh - max(1, fh // 6)
-        key = (w, h, state, s["count"], self.background)
+        self.picture, real = None, self.avatar.hd and self.avatar.sheet
+        # the cells behind a real picture are written rarely, because each time the picture has to be sent again
+        key = (w, h, state, s["count"] // 15 if real else s["count"], self.background)
         if self.cache.get("scene", (None,))[0] != key:
             self.cache["scene"] = (key, self.scene(w, h, floor, s, state, hue) if self.background == "room" else
                                    backgrounds.paint(self.background, w, h, floor, s["cores"], state, hue))
@@ -363,14 +368,19 @@ class View:
         name = cut(self.avatar.name.capitalize(), w - len(word) - 7)
         heading(c, name, hue, word, mix(hue, (255, 255, 255), .35))
         x = 6 + len(name)
-        if self.keys and x + 9 + len(word) < w:  # the keys that change it
-            c.text(x, 1, "a b i l", SOFT, True)
-            if x + 17 + len(word) < w:
-                c.text(x + 8, 1, "change", MUTED)
+        room, keys = w - len(word) - x, "a b i l h"
+        if self.keys and room > 9:  # the keys that change it
+            keys = keys if room > 11 else keys[:7]
+            c.text(x, 1, keys, SOFT, True)
+            if room > len(keys) + 10:
+                c.text(x + len(keys) + 1, 1, "change", MUTED)
         for y, row in enumerate(self.avatar.draw(fw, fh, t, "calm" if happy is not None and state == "sleep" else state, lambda x, y: base.paper(2 + x, 2 + y))):
             for x, new in enumerate(row):
                 if new[0] != " " or new[2] != base.paper(2 + x, 2 + y):  # the scene shows through empty cells
                     c.c[2 + y][2 + x] = new
+        if self.avatar.shown:
+            (x, y, _, rows), feel, pose = self.avatar.shown
+            self.picture = (2 + x, 2 + y, rows), feel, pose
         for i in range(6 if happy is not None else 0):  # hearts rise beside it
             up = happy * 1.5 - i * .09
             if 0 < up < 1:
@@ -572,7 +582,7 @@ class View:
         if self.pet_at:
             x0, y0, w, h = self.pet_at
             if x0 <= x < x0 + w and y0 <= y < y0 + h:
-                key = next((m[0] for m in re.finditer(r"(?<= )[abil](?= )", text) if m.start() in (x, x - 1, x + 1) and m.start() >= x0), "") if y == y0 + 1 else ""
+                key = next((m[0] for m in re.finditer(r"(?<= )[abilh](?= )", text) if m.start() in (x, x - 1, x + 1) and m.start() >= x0), "") if y == y0 + 1 else ""
                 return key or " "
         return ""
 
@@ -627,11 +637,11 @@ class View:
         if H < 1:  # some serial consoles report 0 x 0
             return []
         W, t = max(1, W - 1), time.monotonic() if t is None else t
-        self.animated, self.pet_at = False, None
+        self.animated, self.pet_at, self.picture = False, None, None
         if self.help:
             return self.page(W, H, "Keys", (
                 ("c  m  g  t", "sort by CPU, RAM, VRAM, time"), ("u", "only my jobs, or all jobs"), ("a", "next avatar"), ("b", "next background"),
-                ("i", "add your own picture: link or path"), ("l", "look at all, rename, delete"), ("space", "pet your companion"),
+                ("i", "add your own picture: link or path"), ("l", "look at all, rename, delete"), ("space", "pet your companion"), ("h", "HD or pixel look"),
                 ("< >  arrows", "turn it round"), ("p", "side panel: memory, queue, none"), ("q", "quit"),
                 ("Ctrl-b  d", "leave it running (inside tmux)"), ("", ""), ("", "Press any key to go back.")))
         if W < 59 or H < 12:
