@@ -53,11 +53,18 @@ git clone https://github.com/E27-25/voxtop && cd voxtop
 sudo ./install.sh       # or for everyone on the server
 ```
 
-Or `pipx install git+https://github.com/E27-25/voxtop`. Then:
+Or `pipx install git+https://github.com/E27-25/voxtop`.
+
+**Run it** to watch the machine you are on. It opens in its own tmux session, and <kbd>Ctrl-b</kbd> <kbd>d</kbd> leaves it running:
 
 ```sh
-voxtop                  # opens in its own tmux session; Ctrl-b d leaves it running
-voxtop demo             # an imaginary server, to have a look around
+voxtop
+```
+
+**Only want a look?** This shows an imaginary server, not yours:
+
+```sh
+voxtop demo
 ```
 
 > [!TIP]
@@ -67,21 +74,47 @@ voxtop demo             # an imaginary server, to have a look around
 <details>
 <summary><b>On Windows</b></summary>
 
-voxtop reads Linux system files, so it does not run in Command Prompt or PowerShell itself.
+voxtop needs Linux, and Windows can run Linux inside itself with [WSL](https://learn.microsoft.com/windows/wsl/install). All commands below are for
+PowerShell, Command Prompt or the VS Code terminal.
 
-**To watch a Linux server,** install voxtop on the server and connect to it from Windows Terminal: `ssh you@your-server`, then `voxtop`.
+**1. Install WSL,** once, in a PowerShell opened with "Run as administrator". Restart the PC afterwards:
 
-**To try it on your own PC,** use [WSL](https://learn.microsoft.com/windows/wsl/install), which is Linux inside Windows. Run `wsl --install` in
-PowerShell as administrator, restart, open Ubuntu from the Start menu, and run:
-
-```sh
-sudo apt update && sudo apt install -y git python3 tmux
-git clone https://github.com/E27-25/voxtop ~/voxtop
-cd ~/voxtop && ./install.sh
-~/.local/bin/voxtop demo      # an imaginary server; without "demo" it shows WSL itself
+```powershell
+wsl --install
 ```
 
-Clone it inside Ubuntu, as above, not in a Windows folder. voxtop then sees the Linux side only, not your Windows programs. WSL has not been tested yet.
+**2. Install voxtop,** line by line:
+
+```powershell
+wsl -u root apt update
+wsl -u root apt install -y git python3 tmux
+wsl -u root git clone https://github.com/E27-25/voxtop /opt/voxtop
+wsl -u root /opt/voxtop/install.sh
+```
+
+**3. Run it:**
+
+```powershell
+wsl voxtop
+```
+
+**Only want a look?** This shows an imaginary server, not your PC:
+
+```powershell
+wsl voxtop demo
+```
+
+**Update it:**
+
+```powershell
+wsl -u root git -C /opt/voxtop pull
+wsl -u root /opt/voxtop/install.sh
+```
+
+It shows the Linux side of your PC, not your Windows programs. WSL has not been tested yet; please open an
+[issue](https://github.com/E27-25/voxtop/issues) if something fails.
+
+**To watch a Linux server from Windows** you do not need WSL. Install voxtop on the server, then run `ssh you@your-server` and `voxtop`.
 
 </details>
 
