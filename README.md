@@ -177,6 +177,8 @@ breathes, hops, spins and sleeps. Bit and Bao have HD versions of their own.
 - **It is a choice:** the pixel look stays the default, and <kbd>h</kbd> switches back. The other built-in characters only come in pixels.
 - **Your terminal has to show pictures.** Tested with the terminal engine of VS Code, also inside tmux 3.3 or newer. Kitty and Ghostty use the
   same method outside tmux, but have not been tested. If a terminal cannot do it, your companion says so and stays in pixels.
+- **In VS Code, switch pictures on first:** open Settings, search for `terminal.integrated.enableImages` and tick it. Also check that
+  `terminal.integrated.gpuAcceleration` is not `off`. Then press <kbd>h</kbd> twice.
 - **It sends more data** over ssh: up to about 400 KB each second while you are looking.
 - **Added your picture with an older version?** Add it once more.
 
