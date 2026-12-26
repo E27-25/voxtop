@@ -254,7 +254,8 @@ python3 -m voxtop demo
 python3 -m unittest discover -s tests
 ```
 
-New characters are a few lines each in [`voxtop/models.py`](voxtop/models.py). Contributions are welcome.
+New characters are a few lines each in [`voxtop/models.py`](voxtop/models.py). Contributions are welcome:
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how, including how to help with **Mac support**.
 
 <br>
 
